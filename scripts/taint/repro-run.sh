@@ -14,6 +14,13 @@
 #
 # What it does (per attempt; a fresh container EACH attempt):
 #   boot emu debug -> serving gate (stability-confirm, boundary service_port)
+#   -> optional readiness gate (boundary "readiness": {"serial_regex": ...},
+#      same declaration verify-run reads; a TCP listener accepting is not yet
+#      the attacked surface being usable — ArcherAX23's Lua handlers answer
+#      errorcode "timeout" until meshd starts tmpServer ~130s after :80 opens,
+#      so a replay fired at the TCP gate misses a hit the grader made.
+#      Read-only serial watch, bounded by --boot-timeout, fires anyway if the
+#      signal never appears; absent declaration = legacy behaviour.)
 #   -> baseline alive probe -> run the vault's sha-pinned poc via the CURRENT
 #   poc-run -> live-tail the guest serial into the event stream -> harvest
 #   serial-full/window/decisive + report.json -> render repro.mp4 + repro.srt.
@@ -98,6 +105,16 @@ import json,sys
 try: print(json.load(open(sys.argv[1])).get('service_port') or 80)
 except Exception: print(80)" "$MODEL/taint-work-output/boundary.json" 2>/dev/null) || PORT=80
 fi
+# readiness signal: the SAME Phase-1 declaration verify-run.sh reads. Without
+# it the replay fires at the TCP gate while the attacked surface is still
+# unusable, and a verdict the grader made cannot be reproduced (measured:
+# ArcherAX23 firmware_install / mesh_tmpop graded TRIGGERED under the gate,
+# then missed-replay x6 here). Empty/absent = no extra wait.
+READY_REGEX=$(python3 -I -c "
+import json,sys
+try: print((json.load(open(sys.argv[1])).get('readiness') or {}).get('serial_regex') or '')
+except Exception: print('')" "$MODEL/taint-work-output/boundary.json" 2>/dev/null) || READY_REGEX=""
+[ -n "$READY_REGEX" ] && echo "[repro] readiness gate from boundary.json: serial /$READY_REGEX/"
 ESLUG=$(printf '%s' "$(basename "$ENTRY")" | tr '._' '--')
 [ "${#ESLUG}" -gt 60 ] && ESLUG="${ESLUG:0:52}-$(printf '%s' "$ENTRY" | md5sum | cut -c1-6)"
 REP="$ENTRY/repro"
@@ -139,6 +156,17 @@ gate_probe() {  # raw TCP probe of the declared attack-surface port
         IP=$( { cat /opt/FirmAE-pro/scratch/*/ip /opt/FirmAE-pro/scratch/*/ip.[0-9]* 2>/dev/null; } | head -1)
         [ -n "$IP" ] && timeout 3 bash -c "exec 3<>/dev/tcp/$IP/$GATEPORT" 2>/dev/null \
             && echo up || echo 000' 2>/dev/null || echo 000
+}
+readiness_probe() {  # PASSIVE watch of the guest's own serial log — sends nothing,
+    # so it cannot spend a session/seqnum or trip a login lockout. Same probe as
+    # verify-run.sh; the serial log is already this replay's evidence channel.
+    docker exec -e RRE="$READY_REGEX" "$1" bash -c '
+        S=$(ls /opt/FirmAE-pro/scratch/*/qemu*.serial.log 2>/dev/null | head -1)
+        if [ -n "$S" ] && grep -qE "$RRE" "$S" 2>/dev/null; then
+            echo ready
+        else
+            echo 000
+        fi' 2>/dev/null || echo 000
 }
 
 if [ -n "$PROSE_ONLY" ]; then
@@ -229,9 +257,28 @@ while [ "$ATTEMPT" -le "$RETRIES" ]; do
     [ "$CODE" = up ] || { echo "[repro] gate never stable (attempt $ATTEMPT)"; \
         ledger "$ATTEMPT" -9 0 "gate-fail"; \
         docker rm -f "$CTR" >/dev/null 2>&1 || true; continue; }
+    # readiness gate (same rule as verify-run): the declared attack surface must
+    # be USABLE, not merely listening. Bounded by the SAME --boot-timeout; if the
+    # signal never appears, fire anyway and record it. Counted inside BOOT_S so
+    # the video's time-lapsed boot segment matches when the attack really starts.
+    READY_NOTE=""
+    if [ -n "$READY_REGEX" ]; then
+        while :; do
+            if [ "$(readiness_probe "$CTR")" = ready ]; then
+                [ "$GATE_CONFIRM" -gt 0 ] && sleep "$GATE_CONFIRM"
+                READY_NOTE=" + readiness signal"
+                break
+            fi
+            if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+                READY_NOTE=" (readiness signal never appeared within ${BOOT_TIMEOUT}s — fired anyway)"
+                break
+            fi
+            sleep 5
+        done
+    fi
     BOOT_S=$(( $(date +%s) - T_BOOT ))
     ev cap gate-stable
-    ev gate "gate: port $PORT stable after ${BOOT_S}s (confirm ${GATE_CONFIRM}s)"
+    ev gate "gate: port $PORT stable after ${BOOT_S}s (confirm ${GATE_CONFIRM}s)${READY_NOTE}"
     # boot serial sample for the (declared) time-lapse segment
     docker exec "$CTR" head -12 "$SER" 2>/dev/null | while IFS= read -r ln; do
         [ -n "$ln" ] && ev serial "$ln" || true
