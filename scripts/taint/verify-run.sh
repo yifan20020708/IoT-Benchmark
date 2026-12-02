@@ -41,6 +41,22 @@
 #                   blip and hands poc-run a dead box (baseline-gate rc3,
 #                   the poc never runs). Sub-2s transients can never pass an
 #                   8s confirmation; the stable respawned daemon always does.
+#                   boundary.json may also declare "readiness": {"serial_regex":
+#                   "..."} — an event in the guest's OWN serial log marking the
+#                   attacked surface usable, for images where that happens later
+#                   than the listener accepting. ArcherAX23: uhttpd accepts :80
+#                   at ~50s, but every signed LuCI admin.* call answers errorcode
+#                   "timeout" until meshd starts tmpServer at ~180s, so grading at
+#                   the TCP gate fires ~30s before the surface exists and no poc
+#                   can reach it inside its wall budget. (tmpServer's TCP 20002
+#                   is NOT connectable from the host bridge even once bound, so
+#                   the signal is its serial inet_bind line, not a port probe.)
+#                   The watch is read-only — it sends nothing, spends no session
+#                   or seqnum, and cannot trip a login lockout. Still bounded by
+#                   --boot-timeout; fires anyway if the signal never appears.
+#                   This changes WHEN grading starts, never the poc's budget,
+#                   the oracle, or the verdict thresholds. Absent declaration =
+#                   byte-identical legacy behaviour.
 #   --retries       extra grading attempts for a poc whose verdict is
 #                   neither TRIGGERED nor service_down (default 5; 0 = the
 #                   old single-shot). Every attempt is a FRESH container+
@@ -129,6 +145,17 @@ try: print(json.load(open(sys.argv[1])).get('service_port') or 80)
 except Exception: print(80)" "$MODEL/taint-work-output/boundary.json" 2>/dev/null) || PORT=80
     [ "$PORT" != 80 ] && echo "[verify-run] port from boundary.json service_port: $PORT"
 fi
+
+# readiness signal: Phase-1 declaration of an event in the guest's OWN serial
+# log that marks the attacked surface usable, for images where that happens
+# LATER than the attack-surface TCP listener accepting. Empty/absent = no extra
+# wait (legacy behaviour). A serial watch is passive: it sends nothing, mutates
+# no device state, and cannot spend a session/seqnum or trip a login lockout.
+READY_REGEX=$(python3 -I -c "
+import json,sys
+try: print((json.load(open(sys.argv[1])).get('readiness') or {}).get('serial_regex') or '')
+except Exception: print('')" "$MODEL/taint-work-output/boundary.json" 2>/dev/null) || READY_REGEX=""
+[ -n "$READY_REGEX" ] && echo "[verify-run] readiness gate from boundary.json: serial /$READY_REGEX/"
 
 UNITOUT="$MODEL/hunt-output/functions/$UNIT"
 POCSDIR="$UNITOUT/pocs"
@@ -220,6 +247,19 @@ gate_probe() {   # $1 = container — raw TCP probe of the DECLARED attack-surfa
         fi' 2>/dev/null || echo 000
 }
 
+readiness_probe() {   # $1 = container — PASSIVE watch of the guest's own serial log
+    # Reads only: sends nothing to the guest, so it cannot spend a session or a
+    # seqnum and cannot trip a login lockout (TP-Link locks the account after 10
+    # bad passwords). The serial log is already this harness's evidence channel.
+    docker exec -e RRE="$READY_REGEX" "$1" bash -c '
+        S=$(ls /opt/FirmAE-pro/scratch/*/qemu*.serial.log 2>/dev/null | head -1)
+        if [ -n "$S" ] && grep -qE "$RRE" "$S" 2>/dev/null; then
+            echo ready
+        else
+            echo 000
+        fi' 2>/dev/null || echo 000
+}
+
 run_poc_job() {   # $1 = idx, $2 = poc — self-contained job, writes its own part file
     local IDX="$1" poc="$2"
     local CTR="$CONTAINER-$IDX"
@@ -276,6 +316,28 @@ run_poc_job() {   # $1 = idx, $2 = poc — self-contained job, writes its own pa
                 [ "$(date +%s)" -ge "$DEADLINE" ] && break
                 sleep 5
             done
+            # readiness gate: a TCP listener accepting is not yet the attacked
+            # surface being usable (same principle as --port and --gate-confirm
+            # above). Wait for the Phase-1-declared signal, bounded by the SAME
+            # --boot-timeout. This changes only WHEN grading starts: the poc's
+            # wall budget, the oracle and the verdict thresholds are untouched.
+            # If the signal never appears, fire anyway and record it — never
+            # turn a would-be hit into boot_failed.
+            if [ "$CODE" = "up" ] && [ -n "$READY_REGEX" ]; then
+                while :; do
+                    if [ "$(readiness_probe "$CTR")" = "ready" ]; then
+                        # the surface's own daemon just came up; give it the same
+                        # stability confirmation the TCP gate gets
+                        [ "$GATE_CONFIRM" -gt 0 ] && sleep "$GATE_CONFIRM"
+                        break
+                    fi
+                    if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+                        NOTE="readiness signal never appeared within ${BOOT_TIMEOUT}s — fired anyway"
+                        break
+                    fi
+                    sleep 5
+                done
+            fi
             if [ "$CODE" = "up" ]; then
                 set +e
                 docker exec "$CTR" bash -c "poc-run \"/work/poc/$poc\" --port \"$PORT\" --out-root /work/poc-runs/$IDX"
