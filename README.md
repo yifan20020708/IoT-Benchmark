@@ -287,9 +287,13 @@ at the scripts top level because it is the cross-stage display surface
 (rehost / taint / exploit), not a tool of any one stage.
 
 Security-desk layout, TWO TIERS routed on `#/v/<vendor>/m/<model>`:
-tier 1 = fleet overview (vendor dropdown rail, the two ratio rings and
+tier 1 = fleet overview (vendor dropdown rail, the two ratio rings,
 direct CONFIRMED∩0-DAY / CONFIRMED∩N-DAY cross-counts with per-class
-CI/BOF/DoS tallies — the one-dim rings cannot express the intersection;
+CI/BOF/DoS tallies — the one-dim rings cannot express the intersection —
+and an EXPLOIT coverage panel below them: captured/confirmed-population
+rows for ALL · CI · BOF, each with a stacked bar decomposing the
+population into clean / illegit / failed / unattempted, plus the attempt
+success rate in the section head;
 one card per model — status ratio ring with the total in the hub, paired
 0-DAY|N-DAY and CONFIRMED|REJECTED stat boxes, class chips, handler
 count); tier 2 = that model's hit ledger (search + listbox filters
