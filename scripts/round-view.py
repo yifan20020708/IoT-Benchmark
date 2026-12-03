@@ -360,6 +360,7 @@ button,input{font:inherit;color:inherit}
 .estats .eh em{font:10px var(--mono);font-style:normal;color:var(--mut);white-space:nowrap}
 .egrid{border-top:none;padding-top:0}
 .egrid .xc i{font-style:normal;font-size:8px;color:var(--faint);font-weight:600}
+.egrid .xs > b i{font-style:normal;font-size:10px;color:var(--faint);font-weight:600;margin-left:5px}
 .esplit{display:flex;flex-direction:column;gap:7px}
 .ebar{display:flex;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
 .ebar i{display:block;height:100%;width:0;transition:width .9s cubic-bezier(.33,1,.3,1)}
@@ -808,7 +809,7 @@ function stat(list){
   $("#ex-n").textContent = E.all.clean;
   $("#ex-n").title = `${E.all.clean} clean captures (EXPLOITED)`
     +(E.all.ill?` — ${E.all.ill} more flags were taken via a DIFFERENT vulnerability (illegit, not counted)`:"");
-  $("#ex-r").textContent = pct(E.all.clean, E.all.tries);
+  $("#ex-r").innerHTML = `${pct(E.all.clean,E.all.tries)}<i>${E.all.clean}/${E.all.tries}</i>`;
   $("#ex-r").title = `${E.all.clean} of ${E.all.tries} attempts cleanly exploited the vaulted vulnerability`;
   const chip = (c,d,left) => {
     const name = c==="CI" ? "command-injection" : "memory-corruption";
