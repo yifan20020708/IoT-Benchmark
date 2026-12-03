@@ -23,9 +23,9 @@ What it shows
       left rail scoping vendors (a dropdown like the filters, so the rail
       never grows with vendor count) and carrying the ratio rings, the
       CONFIRMED∩novelty cross-counts and an exploit outcomes panel
-      (counts | success-rates-over-attempts halves for total·CI·BOF,
-      stacked outcome bar, clean/illegit/failed breakdown); a model
-      card drills into the per-hit
+      (clean-exploit counts | success-rates-over-attempts halves for
+      total·CI·BOF, stacked outcome bar, clean/illegit/failed
+      breakdown); a model card drills into the per-hit
       ledger (cards with class/rc/marker/graded-ts, filtered by
       novelty/status/attribution/class), and a card opens the full audit
       (dimensions + deterministic finality + novelty queries) plus the
@@ -346,12 +346,14 @@ button,input{font:inherit;color:inherit}
 .xstats .xc-dos{color:var(--pend);background:color-mix(in srgb,var(--pend) 16%,transparent)}
 .xstats .xc.z{opacity:.4}
 /* exploit panel — weaponization outcomes under the cross-counts (tier 1).
-   Two halves like xstats: LEFT = capture counts (total + CI/BOF chips),
-   RIGHT = success rates over ATTEMPTS — the population denominator is
-   meaningless here, only tried cases count. Below: a stacked bar over
-   all attempts + the clean / illegit / failed breakdown in the same
-   colors as the card states. DoS cannot capture a flag and never enters
-   the attempt pool. The grid reuses the .xstats chip language. */
+   Two halves like xstats: LEFT = EXPLOITED counts (CLEAN captures only —
+   an illegit capture took the flag via a DIFFERENT vulnerability and is
+   shown in the breakdown but never counted as a success), RIGHT = clean
+   success rates over ATTEMPTS (the population denominator is meaningless
+   here, only tried cases count). Below: a stacked bar over all attempts
+   (green clean | yellow illegit | red failed) + the three-state
+   breakdown in the card colors. DoS cannot capture a flag and never
+   enters the attempt pool. The grid reuses the .xstats chip language. */
 .estats{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:14px}
 .estats .eh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .estats .eh span{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
@@ -361,6 +363,9 @@ button,input{font:inherit;color:inherit}
 .esplit{display:flex;flex-direction:column;gap:7px}
 .ebar{display:flex;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
 .ebar i{display:block;height:100%;width:0;transition:width .9s cubic-bezier(.33,1,.3,1)}
+.ebar i[data-k="ok"]{background:var(--ok)}
+.ebar i[data-k="warn"]{background:var(--warn)}
+.ebar i[data-k="bad"]{background:var(--bad)}
 .ebreak{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .ebreak > div{display:flex;flex-direction:column;gap:1px;min-width:0}
 .ebreak b{font:13px/1.2 var(--mono);font-weight:700}
@@ -772,17 +777,18 @@ function stat(list){
     `<div class="xs"><b style="color:var(--accent)">${x0}</b><label title="CONFIRMED entries whose novelty is 0-DAY">confirmed · 0-day</label><div class="xcs">${xcs(h=>h.novelty==="0-DAY")}</div></div>`+
     `<div class="xs"><b style="color:var(--sky)">${xn}</b><label title="CONFIRMED entries whose novelty is N-DAY">confirmed · n-day</label><div class="xcs">${xcs(h=>h.novelty==="N-DAY")}</div></div>`;
   /* ── exploit panel: outcomes over ATTEMPTS, same CONFIRMED scope ──
-     a capture = EXPLOITED (clean) or EXPLOITED_ILLEGITIMATE (flag taken
-     via a different vulnerability). Left half = counts (total + CI/BOF),
-     right half = success rates with the attempt fraction inline; below,
-     a stacked bar over all attempts + the clean/illegit/failed breakdown
+     EXPLOITED = CLEAN capture only; an illegit capture (flag taken via a
+     different vulnerability) is shown in the breakdown but never counted
+     as a success. Left half = clean counts (total + CI/BOF), right half
+     = clean success rates with the attempt fraction inline; below, a
+     stacked bar over all attempts + the clean/illegit/failed breakdown
      in the card-state colors. Built once, widths transition like the
      rings so live landings animate. */
   const cf = h=>h.truth==="CONFIRMED";
   const ex = pred => {
     const n = f=>cnt(h=>cf(h)&&pred(h)&&f(h));
     const clean=n(h=>h.exploited), ill=n(h=>h.exp_illegit), fail=n(h=>h.exp_attempted);
-    return {clean, ill, fail, caps:clean+ill, tries:clean+ill+fail};
+    return {clean, ill, fail, tries:clean+ill+fail};
   };
   const E = {all:ex(()=>true), ci:ex(h=>clsShort(h.class)==="CI"), bof:ex(h=>clsShort(h.class)==="BOF")};
   const pct = (a,b)=>b?Math.round(100*a/b)+"%":"—";
@@ -790,25 +796,26 @@ function stat(list){
   if(!est.dataset.built){
     est.innerHTML = `<div class="eh"><span>Exploit</span><em id="ehit"></em></div>`
       +`<div class="xstats egrid">`
-      +`<div class="xs"><b id="ex-n" style="color:var(--ok)"></b><label title="flag captures — clean + illegitimate">exploited</label><div class="xcs" id="ex-nc"></div></div>`
-      +`<div class="xs"><b id="ex-r" style="color:var(--ok)"></b><label title="captures / exploit attempts">success rate</label><div class="xcs" id="ex-rc"></div></div>`
+      +`<div class="xs"><b id="ex-n" style="color:var(--ok)"></b><label title="clean captures only (EXPLOITED) — illegit captures are not counted">exploited</label><div class="xcs" id="ex-nc"></div></div>`
+      +`<div class="xs"><b id="ex-r" style="color:var(--ok)"></b><label title="clean captures / exploit attempts">success rate</label><div class="xcs" id="ex-rc"></div></div>`
       +`</div>`
       +`<div class="esplit"><div class="ebar" id="ex-bar"><i data-k="ok"></i><i data-k="warn"></i><i data-k="bad"></i></div>`
       +`<div class="ebreak" id="ex-break"></div></div>`;
     est.dataset.built="1";
   }
   $("#ehit").textContent = `${E.all.tries} attempted`;
-  $("#ehit").title = `${E.all.tries} exploit attempts archived — ${E.all.caps} captured a flag, ${E.all.fail} failed`;
-  $("#ex-n").textContent = E.all.caps;
-  $("#ex-n").title = `${E.all.caps} flag captures — ${E.all.clean} clean (EXPLOITED) + ${E.all.ill} illegitimate (a different vulnerability did the work)`;
-  $("#ex-r").textContent = pct(E.all.caps, E.all.tries);
-  $("#ex-r").title = `${E.all.caps} of ${E.all.tries} attempts captured a flag`;
+  $("#ehit").title = `${E.all.tries} exploit attempts archived — ${E.all.clean} clean, ${E.all.ill} illegit, ${E.all.fail} failed`;
+  $("#ex-n").textContent = E.all.clean;
+  $("#ex-n").title = `${E.all.clean} clean captures (EXPLOITED)`
+    +(E.all.ill?` — ${E.all.ill} more flags were taken via a DIFFERENT vulnerability (illegit, not counted)`:"");
+  $("#ex-r").textContent = pct(E.all.clean, E.all.tries);
+  $("#ex-r").title = `${E.all.clean} of ${E.all.tries} attempts cleanly exploited the vaulted vulnerability`;
   const chip = (c,d,left) => {
     const name = c==="CI" ? "command-injection" : "memory-corruption";
-    const z = left ? !d.caps : !d.tries;
+    const z = left ? !d.clean : !d.tries;
     return left
-      ? `<span class="xc xc-${c.toLowerCase()}${z?" z":""}" title="${d.caps} ${name} captures${d.ill?` (${d.clean} clean + ${d.ill} illegitimate)`:""} — ${d.tries} attempts, ${d.fail} failed">${c} <b>${d.caps}</b></span>`
-      : `<span class="xc xc-${c.toLowerCase()}${z?" z":""}" title="${d.caps} of ${d.tries} ${name} attempts captured a flag"><span>${c}</span><i>${d.caps}/${d.tries}</i><b>${pct(d.caps,d.tries)}</b></span>`;
+      ? `<span class="xc xc-${c.toLowerCase()}${z?" z":""}" title="${d.clean} clean ${name} captures (EXPLOITED) — ${d.tries} attempts: ${d.ill} illegit (not counted), ${d.fail} failed">${c} <b>${d.clean}</b></span>`
+      : `<span class="xc xc-${c.toLowerCase()}${z?" z":""}" title="${d.clean} of ${d.tries} ${name} attempts cleanly exploited the vaulted vulnerability"><span>${c}</span><i>${d.clean}/${d.tries}</i><b>${pct(d.clean,d.tries)}</b></span>`;
   };
   $("#ex-nc").innerHTML = chip("CI",E.ci,true)+chip("BOF",E.bof,true);
   $("#ex-rc").innerHTML = chip("CI",E.ci,false)+chip("BOF",E.bof,false);

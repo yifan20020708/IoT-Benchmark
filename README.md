@@ -291,10 +291,11 @@ tier 1 = fleet overview (vendor dropdown rail, the two ratio rings,
 direct CONFIRMED∩0-DAY / CONFIRMED∩N-DAY cross-counts with per-class
 CI/BOF/DoS tallies — the one-dim rings cannot express the intersection —
 and an EXPLOIT outcomes panel below them, split like the cross-counts
-into two halves — capture counts (total + CI/BOF chips) and success
-rates over ATTEMPTS (total + CI/BOF, attempt fraction inline) — with a
-stacked outcome bar and the clean / illegit / failed breakdown in the
-card-state colors;
+into two halves — EXPLOITED counts (CLEAN captures only; total + CI/BOF
+chips) and clean success rates over ATTEMPTS (total + CI/BOF, attempt
+fraction inline) — with a stacked outcome bar (green clean / yellow
+illegit / red failed) and the three-state breakdown in the card colors;
+an illegit capture is displayed but never counted as a success;
 one card per model — status ratio ring with the total in the hub, paired
 0-DAY|N-DAY and CONFIRMED|REJECTED stat boxes, class chips, handler
 count); tier 2 = that model's hit ledger (search + listbox filters
