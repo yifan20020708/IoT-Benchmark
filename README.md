@@ -264,15 +264,13 @@ data/round/<vendor>/<model>/<poc-stem>-<graded-ts>/
   REPORT.md + AUDIT.json        static-only report agent output; the
                                 archiver extends AUDIT.json with the
                                 deterministic finality + derived confidence
-  exploit/                      the weaponization attempt (exploit stage):
-                                exp source + grade-result.json + writeup.md
+  exploit/                      stage-3 archive: exp (on EXPLOITED) +
+                                writeup.md (exploit writeup, or an honest
+                                gap report on failure) + grade-result.json
                                 + evidence/; final_status tells EXPLOITED
                                 (clean capture) from EXPLOITED_ILLEGITIMATE
-                                (captured via a different vulnerability) —
-                                the dashboard shows both; pure failures get
-                                no surface
-  exploit/                      stage-3 archive: exp (on EXPLOITED) +
-                                writeup.md + grade-result.json + evidence/
+                                (captured via a different vulnerability)
+                                and NOT_EXPLOITED / BOOT_FAILED
 
 data/exploit/<vendor>/<model>/<entry-name>/
   state.json                    HOST secret: seed + expected_flag (gitignored)
@@ -297,11 +295,12 @@ one card per model — status ratio ring with the total in the hub, paired
 count); tier 2 = that model's hit ledger (search + listbox filters
 Novelty/Status/Attribution/Class; cards carry status dot, class, flow
 chip direct/cross, novelty with unverified-CVE flag, TOKEN/WINDOW,
-marker, graded date; a successfully exploited entry washes the WHOLE
-card light green and carries an EXPLOITED pill, while an
-EXPLOITED_ILLEGITIMATE entry — flag captured, but the judge found a
-DIFFERENT vulnerability was used — washes light yellow with an
-ILLEGITIMATE pill). The right drawer holds
+marker, graded date; the exploit state washes the WHOLE card: light
+green + an EXPLOITED pill for a clean capture, light yellow + an ILLEGIT
+pill when the flag was captured but the judge found a DIFFERENT
+vulnerability was used, light red + an ATTEMPTED pill when an exploit
+attempt was archived but captured nothing — NOT_EXPLOITED / BOOT_FAILED
+/ a no-exp gap report). The right drawer holds
 a meta grid (verdict · finality · status · confidence · novelty ·
 marker · class · flow · graded) and tabs *Evidence audit · PoC ·
 Exploit · Writeup · Report · Repro* — the entry's full REPORT.md,
@@ -310,8 +309,10 @@ Writeup tabs exist for both CAPTURED states (`exploit/grade-result.json`
 `final_status`): EXPLOITED — the deterministic fresh-target/fresh-flag
 capture gated by the causal-necessity judge — and EXPLOITED_ILLEGITIMATE
 (the flag was taken, but a different vulnerability did the work; the
-Exploit pane opens with a judge banner). Pure failures (NOT_EXPLOITED /
-BOOT_FAILED) get no tab, no pane, no card tint. The tabs show the
+Exploit pane opens with a judge banner). An attempted-but-uncaptured
+entry gets the Writeup tab only — failures archive no exp, and the
+writeup is the attempt's honest gap report, shown under a red state
+banner. The tabs show the
 weaponized exp source + the grade machine facts, and the rendered
 exploit writeup; the Exploit pane also parses `judge.json` into
 evidence-audit-style dimension cards (verdict + confidence, causal

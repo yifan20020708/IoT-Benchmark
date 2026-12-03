@@ -108,12 +108,13 @@ def load_entry(root, vendor, model, ed):
             decisive = open(dp, encoding="utf-8", errors="replace").read()[:8192]
         except Exception:
             decisive = ""
-    # exploit dimension (exploit-run.sh): two CAPTURED states get a surface —
-    # EXPLOITED (clean: fresh-target/fresh-flag capture, judge LEGITIMATE) and
-    # EXPLOITED_ILLEGITIMATE (the flag WAS captured, but the causal-necessity
-    # judge found a DIFFERENT vulnerability was used — a distinct yellow
-    # state). NOT_EXPLOITED / BOOT_FAILED are failures: no tab, no pane,
-    # no card tint.
+    # exploit dimension (exploit-run.sh): two CAPTURED states get the full
+    # surface — EXPLOITED (clean: fresh-target/fresh-flag capture, judge
+    # LEGITIMATE) and EXPLOITED_ILLEGITIMATE (the flag WAS captured, but the
+    # causal-necessity judge found a DIFFERENT vulnerability was used — a
+    # distinct yellow state). An archived attempt that captured nothing
+    # (NOT_EXPLOITED / BOOT_FAILED, or a no-exp gap report) is a third, red
+    # state: card tint + the Writeup tab only (failures archive no exp).
     exg = {}
     try:
         exg = json.load(open(os.path.join(ed, "exploit", "grade-result.json")))
@@ -146,6 +147,19 @@ def load_entry(root, vendor, model, ed):
         except Exception:
             jj = {}
         judge = jj if isinstance(jj, dict) else {}
+    exp_attempted, exp_fail_status = False, ""
+    if not (exploited or exp_illegit):
+        exd = os.path.join(ed, "exploit")
+        wp = os.path.join(exd, "writeup.md")
+        if os.path.exists(os.path.join(exd, "grade-result.json")) \
+                or os.path.exists(wp):
+            exp_attempted = True
+            exp_fail_status = fst or "NO-EXP"
+            if os.path.exists(wp):
+                try:
+                    writeup = open(wp, encoding="utf-8", errors="replace").read()
+                except Exception:
+                    writeup = ""
     truth = TRUTH.get(conf, "PENDING")
     attr = sub(aud, "attribution")
     tm = sub(aud, "threat_model")
@@ -192,6 +206,8 @@ def load_entry(root, vendor, model, ed):
         "repro_decisive": decisive,
         "exploited": exploited,
         "exp_illegit": exp_illegit,
+        "exp_attempted": exp_attempted,
+        "exp_fail_status": exp_fail_status,
         "exp_src": exp_src, "exp_ext": exp_ext,
         "exp_facts": exp_facts,
         "judge": judge,
@@ -411,10 +427,9 @@ body.t2 .t1only{display:none!important}
 .card .rp::before{content:"";width:0;height:0;border-left:5px solid var(--ok);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;margin-right:1px}
 .card:hover .rp{background:rgba(92,185,140,.14);border-color:rgba(92,185,140,.5)}
 /* exploited card — a light-green wash over the WHOLE card so a weaponized
-   poc reads at a glance in the tier-2 ledger. Success only (final_status
-   EXPLOITED); failures keep the plain surface. The mix rides --ok so the
-   tint stays coherent in both themes (pale green in light, green-tinted
-   slate in dark). */
+   poc reads at a glance in the tier-2 ledger. Clean success only
+   (final_status EXPLOITED). The mix rides --ok so the tint stays coherent
+   in both themes (pale green in light, green-tinted slate in dark). */
 .card.x{background:color-mix(in srgb,var(--ok) 11%,var(--surface));border-color:color-mix(in srgb,var(--ok) 30%,var(--line))}
 .card.x:hover{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
 .card .xp{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent);border-radius:999px;padding:1.5px 8px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ok);white-space:nowrap;flex:none}
@@ -426,8 +441,17 @@ body.t2 .t1only{display:none!important}
 .card.xi:hover{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
 .card .xpi{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:999px;padding:1.5px 8px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);white-space:nowrap;flex:none}
 .card .xpi svg{flex:none}
+/* attempted, not captured — an exploit attempt was archived but no flag
+   was taken (NOT_EXPLOITED / BOOT_FAILED / a no-exp gap report): the same
+   whole-card wash in pale RED, a touch quieter than the success tints.
+   Rides --bad so both themes stay coherent. */
+.card.xf{background:color-mix(in srgb,var(--bad) 10%,var(--surface));border-color:color-mix(in srgb,var(--bad) 30%,var(--line))}
+.card.xf:hover{border-color:color-mix(in srgb,var(--bad) 55%,var(--line))}
+.card .xpf{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 12%,transparent);border-radius:999px;padding:1.5px 8px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bad);white-space:nowrap;flex:none}
+.card .xpf svg{flex:none}
 .warnbox{display:flex;gap:9px;align-items:center;background:color-mix(in srgb,var(--warn) 10%,transparent);border:1px solid color-mix(in srgb,var(--warn) 38%,transparent);color:var(--warn);border-radius:9px;padding:8px 12px;font-size:12px;margin-bottom:14px}
 .warnbox svg{flex:none}
+.warnbox.bad{background:color-mix(in srgb,var(--bad) 10%,transparent);border-color:color-mix(in srgb,var(--bad) 38%,transparent);color:var(--bad)}
 .card h4{margin:0;font:13px var(--mono);font-weight:650;letter-spacing:-.01em;overflow-wrap:anywhere}
 .card .un{margin-top:-6px;font:11px var(--mono);color:var(--sky);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .cve{font:10.5px var(--mono);color:var(--faint);margin-top:-6px}
@@ -750,9 +774,9 @@ function hasRepro(h){return h.truth==="CONFIRMED"&&h.novelty==="0-DAY";}
 function card(h,i){
   const dot = h.truth==="CONFIRMED"?"ok":h.truth==="REJECTED"?"bad":"pend";
   const stTxt = h.truth==="CONFIRMED"?"Confirmed":h.truth==="REJECTED"?"Rejected":"—";
-  return `<article class="card${h.exploited?" x":h.exp_illegit?" xi":""}" tabindex="0" data-i="${i}" aria-label="${esc(h.poc)}">
+  return `<article class="card${h.exploited?" x":h.exp_illegit?" xi":h.exp_attempted?" xf":""}" tabindex="0" data-i="${i}" aria-label="${esc(h.poc)}">
     <div class="ctop"><span class="st"><span class="dot ${dot}"></span><span class="stt">${esc(stTxt)}</span></span>
-      ${h.exploited?`<span class="xp" title="successfully exploited — the weaponized exp captured a fresh flag on a fresh target (judge LEGITIMATE); Exploit and Writeup tabs in the drawer"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>exploited</span>`:h.exp_illegit?`<span class="xpi" title="flag captured, but the causal-necessity judge ruled ILLEGITIMATE — the exploitation used a DIFFERENT vulnerability, not the vaulted one"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4"/><path d="M12 17.4v.6"/></svg>illegit</span>`:""}
+      ${h.exploited?`<span class="xp" title="successfully exploited — the weaponized exp captured a fresh flag on a fresh target (judge LEGITIMATE); Exploit and Writeup tabs in the drawer"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>exploited</span>`:h.exp_illegit?`<span class="xpi" title="flag captured, but the causal-necessity judge ruled ILLEGITIMATE — the exploitation used a DIFFERENT vulnerability, not the vaulted one"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4"/><path d="M12 17.4v.6"/></svg>illegit</span>`:h.exp_attempted?`<span class="xpf" title="exploit attempted, no flag captured (${hesc(h.exp_fail_status)}) — the archived gap-report writeup is in the Writeup tab"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>attempted</span>`:""}
       ${hasRepro(h)&&h.repro_state==="done"?`<span class="rp" title="reproduction pack landed — replay video, serial logs and REPRO.md in the Repro tab">repro</span>`:""}
       <span class="nv ${h.novelty==="N-DAY"?"nday":"day"}">${esc(h.novelty)}</span></div>
     <h4>${esc(h.poc)}</h4>
@@ -951,10 +975,12 @@ function openDrawer(i){
       <p>The live replay did not reproduce the vaulted verdict class. Per the integrity rule the video is <b>REFUSED</b> — never rendered from stale evidence. attempts=${esc(h.repro_attempts)} · at=${esc(h.repro_at||"—")}</p></div>`
     : `<div class="sec"><h5>Repro</h5><p class="qs">not replayed yet — repro-run.sh has not landed for this entry.</p></div>`) : "";
   /* ── Exploit + Writeup panes: the weaponization surface ──
-     exists for both CAPTURED states (exploit/grade-result.json final_status):
-     EXPLOITED (clean, green) and EXPLOITED_ILLEGITIMATE (flag taken via a
-     DIFFERENT vulnerability, yellow + a judge banner). Pure failures
-     (NOT_EXPLOITED / BOOT_FAILED) get no tab, no pane, no tint. */
+     the Exploit tab exists for both CAPTURED states (grade-result.json
+     final_status): EXPLOITED (clean, green) and EXPLOITED_ILLEGITIMATE
+     (flag taken via a DIFFERENT vulnerability, yellow + a judge banner).
+     An archived attempt that captured nothing (NOT_EXPLOITED / BOOT_FAILED
+     / no-exp, red card) has no exp to show — it gets the Writeup tab only:
+     the honest gap report, under a red state banner. */
   const hasExp = h.exploited || h.exp_illegit;
   $("#pane-exploit").innerHTML = hasExp ? `
     ${h.exp_illegit?`<div class="warnbox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4"/><path d="M12 17.4v.6"/></svg><span>Flag captured, but the judge ruled ILLEGITIMATE — the exploitation used a DIFFERENT vulnerability, not the vaulted one.</span></div>`:""}
@@ -962,10 +988,10 @@ function openDrawer(i){
     <div class="sec"><h5>Exploit source — the weaponized exp, graded on a fresh target with a fresh flag</h5>
       ${h.exp_src?`<pre class="qs">${esc(h.exp_src)}</pre>`:`<pre class="qs">exp source not embedded</pre>`}</div>
     <div class="sec"><h5>Grade facts — exploit/grade-result.json (machine record, not prose)</h5><pre class="qs">${esc(JSON.stringify(h.exp_facts||{},null,1))}</pre></div>` : "";
-  $("#pane-writeup").innerHTML = hasExp
-    ? `<div class="rpt">${md(h.writeup||"*no writeup landed for this entry*")}</div>` : "";
+  $("#pane-writeup").innerHTML = (hasExp || h.exp_attempted)
+    ? `${h.exp_attempted?`<div class="warnbox bad"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg><span>No flag captured (${hesc(h.exp_fail_status)}) — the writeup below is the archived gap report from the exploit attempt.</span></div>`:""}<div class="rpt">${md(h.writeup||"*no writeup landed for this entry*")}</div>` : "";
   $("#dTabs button[data-t=exploit]").hidden = !hasExp;
-  $("#dTabs button[data-t=writeup]").hidden = !hasExp;
+  $("#dTabs button[data-t=writeup]").hidden = !(hasExp || h.exp_attempted);
   $("#dTabs button[data-t=repro]").hidden = !hasRepro(h);
   switchTab("audit");
   $("#scrim").classList.add("open"); $("#drawer").classList.add("open");
@@ -1068,6 +1094,7 @@ def payload(root):
                       h["conf"], h["flow"], len(h["report"]), len(h["poc_src"]),
                       h.get("repro_state"), len(h.get("repro_md") or ""),
                       h.get("exploited"), h.get("exp_illegit"),
+                      h.get("exp_attempted"),
                       len(h.get("exp_src") or ""),
                       len(h.get("writeup") or ""),
                       len(json.dumps(h.get("judge") or {}, sort_keys=True))]
