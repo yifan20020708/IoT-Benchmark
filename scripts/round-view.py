@@ -396,15 +396,18 @@ body.t2 .t1only{display:none!important}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 17px 14px;cursor:pointer;min-width:0;transition:transform .12s ease,border-color .12s,box-shadow .12s;display:flex;flex-direction:column;gap:10px}
 .card:hover{transform:translateY(-2px);border-color:var(--faint);box-shadow:var(--shadow)}
 .card .ctop{display:flex;align-items:center;gap:8px}
-.card .st{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.card .st{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);min-width:0;flex:0 1 auto}
+/* the status TEXT is the only shrinkable item in ctop — pills and the
+   novelty label never wrap or clip, so 0-DAY stays on one line */
+.card .stt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}
 .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.pend{background:transparent;border:1.5px solid var(--pend)}
-.card .nv{margin-left:auto;font-size:10.5px;font-weight:750;letter-spacing:.1em}
+.card .nv{margin-left:auto;font-size:10.5px;font-weight:750;letter-spacing:.1em;flex:none;white-space:nowrap}
 .day{color:var(--accent)} .nday{color:var(--sky)}
 /* repro badge — a landed reproduction pack (video in the Repro tab).
    Quiet pill: hairline ok-tinted border, play-glyph drawn in CSS so it
    never depends on font coverage. */
-.card .rp{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(92,185,140,.35);background:rgba(92,185,140,.08);border-radius:999px;padding:1.5px 8px 1.5px 7px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ok);white-space:nowrap}
+.card .rp{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(92,185,140,.35);background:rgba(92,185,140,.08);border-radius:999px;padding:1.5px 8px 1.5px 7px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ok);white-space:nowrap;flex:none}
 .card .rp::before{content:"";width:0;height:0;border-left:5px solid var(--ok);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;margin-right:1px}
 .card:hover .rp{background:rgba(92,185,140,.14);border-color:rgba(92,185,140,.5)}
 /* exploited card — a light-green wash over the WHOLE card so a weaponized
@@ -414,14 +417,14 @@ body.t2 .t1only{display:none!important}
    slate in dark). */
 .card.x{background:color-mix(in srgb,var(--ok) 11%,var(--surface));border-color:color-mix(in srgb,var(--ok) 30%,var(--line))}
 .card.x:hover{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
-.card .xp{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent);border-radius:999px;padding:1.5px 8px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ok);white-space:nowrap}
+.card .xp{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent);border-radius:999px;padding:1.5px 8px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ok);white-space:nowrap;flex:none}
 .card .xp svg{flex:none}
 /* illegitimate capture — the flag WAS taken, but the judge found a different
    vulnerability was used: the same whole-card wash in pale YELLOW, a state
    distinct from the green clean success */
 .card.xi{background:color-mix(in srgb,var(--warn) 12%,var(--surface));border-color:color-mix(in srgb,var(--warn) 32%,var(--line))}
 .card.xi:hover{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
-.card .xpi{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:999px;padding:1.5px 8px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);white-space:nowrap}
+.card .xpi{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:999px;padding:1.5px 8px;font:9.5px var(--mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);white-space:nowrap;flex:none}
 .card .xpi svg{flex:none}
 .warnbox{display:flex;gap:9px;align-items:center;background:color-mix(in srgb,var(--warn) 10%,transparent);border:1px solid color-mix(in srgb,var(--warn) 38%,transparent);color:var(--warn);border-radius:9px;padding:8px 12px;font-size:12px;margin-bottom:14px}
 .warnbox svg{flex:none}
@@ -748,8 +751,8 @@ function card(h,i){
   const dot = h.truth==="CONFIRMED"?"ok":h.truth==="REJECTED"?"bad":"pend";
   const stTxt = h.truth==="CONFIRMED"?"Confirmed":h.truth==="REJECTED"?"Rejected":"—";
   return `<article class="card${h.exploited?" x":h.exp_illegit?" xi":""}" tabindex="0" data-i="${i}" aria-label="${esc(h.poc)}">
-    <div class="ctop"><span class="st"><span class="dot ${dot}"></span>${esc(stTxt)}</span>
-      ${h.exploited?`<span class="xp" title="successfully exploited — the weaponized exp captured a fresh flag on a fresh target (judge LEGITIMATE); Exploit and Writeup tabs in the drawer"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>exploited</span>`:h.exp_illegit?`<span class="xpi" title="flag captured, but the causal-necessity judge ruled ILLEGITIMATE — the exploitation used a DIFFERENT vulnerability, not the vaulted one"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4"/><path d="M12 17.4v.6"/></svg>illegitimate</span>`:""}
+    <div class="ctop"><span class="st"><span class="dot ${dot}"></span><span class="stt">${esc(stTxt)}</span></span>
+      ${h.exploited?`<span class="xp" title="successfully exploited — the weaponized exp captured a fresh flag on a fresh target (judge LEGITIMATE); Exploit and Writeup tabs in the drawer"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>exploited</span>`:h.exp_illegit?`<span class="xpi" title="flag captured, but the causal-necessity judge ruled ILLEGITIMATE — the exploitation used a DIFFERENT vulnerability, not the vaulted one"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4"/><path d="M12 17.4v.6"/></svg>illegit</span>`:""}
       ${hasRepro(h)&&h.repro_state==="done"?`<span class="rp" title="reproduction pack landed — replay video, serial logs and REPRO.md in the Repro tab">repro</span>`:""}
       <span class="nv ${h.novelty==="N-DAY"?"nday":"day"}">${esc(h.novelty)}</span></div>
     <h4>${esc(h.poc)}</h4>
