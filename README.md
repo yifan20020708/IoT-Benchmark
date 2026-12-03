@@ -290,10 +290,11 @@ Security-desk layout, TWO TIERS routed on `#/v/<vendor>/m/<model>`:
 tier 1 = fleet overview (vendor dropdown rail, the two ratio rings,
 direct CONFIRMED∩0-DAY / CONFIRMED∩N-DAY cross-counts with per-class
 CI/BOF/DoS tallies — the one-dim rings cannot express the intersection —
-and an EXPLOIT coverage panel below them: captured/confirmed-population
-rows for ALL · CI · BOF, each with a stacked bar decomposing the
-population into clean / illegit / failed / unattempted, plus the attempt
-success rate in the section head;
+and an EXPLOIT outcomes panel below them, split like the cross-counts
+into two halves — capture counts (total + CI/BOF chips) and success
+rates over ATTEMPTS (total + CI/BOF, attempt fraction inline) — with a
+stacked outcome bar and the clean / illegit / failed breakdown in the
+card-state colors;
 one card per model — status ratio ring with the total in the hub, paired
 0-DAY|N-DAY and CONFIRMED|REJECTED stat boxes, class chips, handler
 count); tier 2 = that model's hit ledger (search + listbox filters

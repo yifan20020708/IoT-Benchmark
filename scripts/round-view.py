@@ -22,9 +22,10 @@ What it shows
       hits, 0-DAY/N-DAY/confirmed/rejected, class histogram) with the
       left rail scoping vendors (a dropdown like the filters, so the rail
       never grows with vendor count) and carrying the ratio rings, the
-      CONFIRMED∩novelty cross-counts and an exploit coverage panel
-      (captured/population for ALL·CI·BOF, stacked outcome bars, attempt
-      success rate); a model card drills into the per-hit
+      CONFIRMED∩novelty cross-counts and an exploit outcomes panel
+      (counts | success-rates-over-attempts halves for total·CI·BOF,
+      stacked outcome bar, clean/illegit/failed breakdown); a model
+      card drills into the per-hit
       ledger (cards with class/rc/marker/graded-ts, filtered by
       novelty/status/attribution/class), and a card opens the full audit
       (dimensions + deterministic finality + novelty queries) plus the
@@ -344,31 +345,26 @@ button,input{font:inherit;color:inherit}
 .xstats .xc-bof{color:var(--violet);background:color-mix(in srgb,var(--violet) 14%,transparent)}
 .xstats .xc-dos{color:var(--pend);background:color-mix(in srgb,var(--pend) 16%,transparent)}
 .xstats .xc.z{opacity:.4}
-/* exploit panel — weaponization coverage under the cross-counts (tier 1).
-   Same CONFIRMED scope as xstats: each row reads captured / population,
-   and a stacked bar decomposes that population into clean (ok) | illegit
-   (warn) | failed (bad) | unattempted track. CI/BOF break out the
-   weaponizable classes; DoS cannot capture a flag and gets no row. */
-.estats{display:flex;flex-direction:column;gap:13px;border-top:1px solid var(--line);padding-top:14px}
+/* exploit panel — weaponization outcomes under the cross-counts (tier 1).
+   Two halves like xstats: LEFT = capture counts (total + CI/BOF chips),
+   RIGHT = success rates over ATTEMPTS — the population denominator is
+   meaningless here, only tried cases count. Below: a stacked bar over
+   all attempts + the clean / illegit / failed breakdown in the same
+   colors as the card states. DoS cannot capture a flag and never enters
+   the attempt pool. The grid reuses the .xstats chip language. */
+.estats{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:14px}
 .estats .eh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .estats .eh span{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
 .estats .eh em{font:10px var(--mono);font-style:normal;color:var(--mut);white-space:nowrap}
-.er{display:flex;flex-direction:column;gap:5px;min-width:0}
-.er .el{display:flex;align-items:baseline;gap:7px;min-width:0}
-.er .etag{font:8.5px/1 var(--mono);font-weight:700;letter-spacing:.05em;padding:3.5px 6px 4px;border-radius:5px;flex:none}
-.er .etag.all{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
-.er .etag.ci{color:var(--sky);background:color-mix(in srgb,var(--sky) 14%,transparent)}
-.er .etag.bof{color:var(--violet);background:color-mix(in srgb,var(--violet) 14%,transparent)}
-.er b{font:15px/1 var(--mono);font-weight:700;color:var(--ink)}
-.er b i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--faint)}
-.er .ep{margin-left:auto;font:10.5px var(--mono);font-style:normal;font-weight:700;color:var(--ok)}
-.er .ep.z{color:var(--faint);font-weight:600}
+.egrid{border-top:none;padding-top:0}
+.egrid .xc i{font-style:normal;font-size:8px;color:var(--faint);font-weight:600}
+.esplit{display:flex;flex-direction:column;gap:7px}
 .ebar{display:flex;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
 .ebar i{display:block;height:100%;width:0;transition:width .9s cubic-bezier(.33,1,.3,1)}
-.ekey{display:flex;gap:10px;font:9px var(--mono);color:var(--mut)}
-.ekey:empty{display:none}
-.ekey span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.ekey i{width:5px;height:5px;border-radius:50%;flex:none}
+.ebreak{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.ebreak > div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ebreak b{font:13px/1.2 var(--mono);font-weight:700}
+.ebreak label{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
 .ring{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
 .ring .rt{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
 .rd{position:relative;width:104px;height:104px}
@@ -775,60 +771,62 @@ function stat(list){
   $("#xstats").innerHTML =
     `<div class="xs"><b style="color:var(--accent)">${x0}</b><label title="CONFIRMED entries whose novelty is 0-DAY">confirmed · 0-day</label><div class="xcs">${xcs(h=>h.novelty==="0-DAY")}</div></div>`+
     `<div class="xs"><b style="color:var(--sky)">${xn}</b><label title="CONFIRMED entries whose novelty is N-DAY">confirmed · n-day</label><div class="xcs">${xcs(h=>h.novelty==="N-DAY")}</div></div>`;
-  /* ── exploit panel: weaponization coverage, same CONFIRMED scope ──
+  /* ── exploit panel: outcomes over ATTEMPTS, same CONFIRMED scope ──
      a capture = EXPLOITED (clean) or EXPLOITED_ILLEGITIMATE (flag taken
-     via a different vulnerability). Each row: captured / population + a
-     stacked bar (clean | illegit | failed | unattempted track); the head
-     carries the attempt success rate. Built once, widths transition like
-     the rings so live landings animate. */
+     via a different vulnerability). Left half = counts (total + CI/BOF),
+     right half = success rates with the attempt fraction inline; below,
+     a stacked bar over all attempts + the clean/illegit/failed breakdown
+     in the card-state colors. Built once, widths transition like the
+     rings so live landings animate. */
   const cf = h=>h.truth==="CONFIRMED";
   const ex = pred => {
     const n = f=>cnt(h=>cf(h)&&pred(h)&&f(h));
     const clean=n(h=>h.exploited), ill=n(h=>h.exp_illegit), fail=n(h=>h.exp_attempted);
-    return {pop:cnt(h=>cf(h)&&pred(h)), clean, ill, fail, caps:clean+ill, tries:clean+ill+fail};
+    return {clean, ill, fail, caps:clean+ill, tries:clean+ill+fail};
   };
   const E = {all:ex(()=>true), ci:ex(h=>clsShort(h.class)==="CI"), bof:ex(h=>clsShort(h.class)==="BOF")};
-  const pct = (a,b)=>b?Math.round(100*a/b):0;
+  const pct = (a,b)=>b?Math.round(100*a/b)+"%":"—";
   const est = $("#estats");
   if(!est.dataset.built){
-    const row = k=>`<div class="er" id="er-${k}"><div class="el"><span class="etag ${k}">${k.toUpperCase()}</span><b></b><em class="ep"></em></div>`+
-      `<div class="ebar"><i data-k="ok"></i><i data-k="warn"></i><i data-k="bad"></i></div><div class="ekey"></div></div>`;
-    est.innerHTML = `<div class="eh"><span>Exploit</span><em id="ehit"></em></div>`+row("all")+row("ci")+row("bof");
+    est.innerHTML = `<div class="eh"><span>Exploit</span><em id="ehit"></em></div>`
+      +`<div class="xstats egrid">`
+      +`<div class="xs"><b id="ex-n" style="color:var(--ok)"></b><label title="flag captures — clean + illegitimate">exploited</label><div class="xcs" id="ex-nc"></div></div>`
+      +`<div class="xs"><b id="ex-r" style="color:var(--ok)"></b><label title="captures / exploit attempts">success rate</label><div class="xcs" id="ex-rc"></div></div>`
+      +`</div>`
+      +`<div class="esplit"><div class="ebar" id="ex-bar"><i data-k="ok"></i><i data-k="warn"></i><i data-k="bad"></i></div>`
+      +`<div class="ebreak" id="ex-break"></div></div>`;
     est.dataset.built="1";
   }
-  $("#ehit").textContent = `${E.all.caps}/${E.all.tries} · ${E.all.tries?pct(E.all.caps,E.all.tries)+"%":"—"}`;
-  $("#ehit").title = `${E.all.caps} of ${E.all.tries} exploit attempts captured a flag — ${E.all.clean} clean, ${E.all.ill} via a different vulnerability, ${E.all.fail} failed`;
-  const fill = (k,d,name) => {
-    const r = $("#er-"+k);
-    r.title = `${d.caps} of ${d.pop} confirmed ${name}entries captured a flag`
-      +(d.ill?` (${d.clean} clean, ${d.ill} illegitimate)`:"")
-      +(d.fail?`; ${d.fail} attempts failed`:"")
-      +(d.tries?` — ${pct(d.caps,d.tries)}% of ${d.tries} attempts`:"")
-      +(k==="all"?" · DoS findings cannot capture a flag; the CI/BOF rows break out the weaponizable classes":"");
-    r.querySelector("b").innerHTML = `${d.caps}<i>/${d.pop}</i>`;
-    const ep = r.querySelector(".ep");
-    ep.textContent = pct(d.caps,d.pop)+"%";
-    ep.classList.toggle("z", !d.caps);
-    const segs = [["ok",d.clean,"clean captures (EXPLOITED)"],
-                  ["warn",d.ill,"illegitimate captures — the flag was taken via a DIFFERENT vulnerability"],
-                  ["bad",d.fail,"failed attempts (NOT_EXPLOITED / BOOT_FAILED / no-exp gap report)"]];
-    let acc = 0;
-    for(const [key,v,tip] of segs){
-      const el = r.querySelector(`.ebar i[data-k="${key}"]`);
-      el.style.width = v ? `max(${(100*v/d.pop).toFixed(2)}%, 4px)` : "0";
-      el.style.borderLeft = (v && acc) ? "2px solid var(--surface)" : "none";
-      el.title = v ? `${v} ${tip}` : "";
-      acc += v;
-    }
-    r.querySelector(".ekey").innerHTML = (d.ill||d.fail)
-      ? `<span><i style="background:var(--ok)"></i>${d.clean} clean</span>`
-        +(d.ill?`<span><i style="background:var(--warn)"></i>${d.ill} illegit</span>`:"")
-        +(d.fail?`<span><i style="background:var(--bad)"></i>${d.fail} failed</span>`:"")
-      : "";
+  $("#ehit").textContent = `${E.all.tries} attempted`;
+  $("#ehit").title = `${E.all.tries} exploit attempts archived — ${E.all.caps} captured a flag, ${E.all.fail} failed`;
+  $("#ex-n").textContent = E.all.caps;
+  $("#ex-n").title = `${E.all.caps} flag captures — ${E.all.clean} clean (EXPLOITED) + ${E.all.ill} illegitimate (a different vulnerability did the work)`;
+  $("#ex-r").textContent = pct(E.all.caps, E.all.tries);
+  $("#ex-r").title = `${E.all.caps} of ${E.all.tries} attempts captured a flag`;
+  const chip = (c,d,left) => {
+    const name = c==="CI" ? "command-injection" : "memory-corruption";
+    const z = left ? !d.caps : !d.tries;
+    return left
+      ? `<span class="xc xc-${c.toLowerCase()}${z?" z":""}" title="${d.caps} ${name} captures${d.ill?` (${d.clean} clean + ${d.ill} illegitimate)`:""} — ${d.tries} attempts, ${d.fail} failed">${c} <b>${d.caps}</b></span>`
+      : `<span class="xc xc-${c.toLowerCase()}${z?" z":""}" title="${d.caps} of ${d.tries} ${name} attempts captured a flag"><span>${c}</span><i>${d.caps}/${d.tries}</i><b>${pct(d.caps,d.tries)}</b></span>`;
   };
-  fill("all", E.all, "");
-  fill("ci", E.ci, "command-injection ");
-  fill("bof", E.bof, "memory-corruption ");
+  $("#ex-nc").innerHTML = chip("CI",E.ci,true)+chip("BOF",E.bof,true);
+  $("#ex-rc").innerHTML = chip("CI",E.ci,false)+chip("BOF",E.bof,false);
+  const segs = [["ok",E.all.clean,"clean captures (EXPLOITED)"],
+                ["warn",E.all.ill,"illegitimate captures — the flag was taken via a DIFFERENT vulnerability"],
+                ["bad",E.all.fail,"failed attempts (NOT_EXPLOITED / BOOT_FAILED / no-exp gap report)"]];
+  let acc = 0;
+  for(const [key,v,tip] of segs){
+    const el = $(`#ex-bar i[data-k="${key}"]`);
+    el.style.width = v ? `max(${(100*v/E.all.tries).toFixed(2)}%, 4px)` : "0";
+    el.style.borderLeft = (v && acc) ? "2px solid var(--surface)" : "none";
+    el.title = v ? `${v} ${tip}` : "";
+    acc += v;
+  }
+  $("#ex-break").innerHTML =
+    `<div title="EXPLOITED — fresh-target/fresh-flag capture, judge LEGITIMATE"><b style="color:var(--ok)">${E.all.clean}</b><label>clean</label></div>`
+   +`<div title="EXPLOITED_ILLEGITIMATE — flag captured, but a different vulnerability did the work"><b style="color:var(--warn)">${E.all.ill}</b><label>illegit</label></div>`
+   +`<div title="attempted, no flag captured — NOT_EXPLOITED / BOOT_FAILED / no-exp gap report"><b style="color:var(--bad)">${E.all.fail}</b><label>failed</label></div>`;
 }
 
 /* ── filtering ────────────────────────────────────────── */
