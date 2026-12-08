@@ -66,10 +66,11 @@ def load_entry(root, vendor, model, ed):
     except Exception:
         return None
     ap = os.path.join(ed, "AUDIT.json")
-    aud = None
+    aud, audit_src = None, ""
     if os.path.exists(ap):
         try:
-            aud = json.load(open(ap))
+            audit_src = open(ap, encoding="utf-8", errors="replace").read()
+            aud = json.loads(audit_src)
         except Exception:
             aud = None
     aud = aud if isinstance(aud, dict) else {}
@@ -195,7 +196,8 @@ def load_entry(root, vendor, model, ed):
         "tm_ev": tm.get("evidence"),
         "artifact": art.get("emulation_artifact"), "art_ev": art.get("evidence"),
         "fin_grade": fin.get("grade"), "fin_basis": fin.get("basis"),
-        "report": rep, "poc_src": poc_src, "poc_ext": poc_ext,
+        "report": rep, "audit_src": audit_src,
+        "poc_src": poc_src, "poc_ext": poc_ext,
         "poc_sha": m.get("poc_sha256"),
         "vpath": os.path.relpath(ed, root),
         "repro_state": rmeta.get("state") or rj.get("state"),
@@ -522,6 +524,14 @@ footer{flex:0 0 auto;margin:0;color:var(--faint);font:11px var(--mono);border-to
 .dheadspace{height:18px}
 .dbody{overflow:auto;padding:24px 30px 48px;flex:1}
 .pane[hidden]{display:none}
+/* copy-source bar — one click puts the pane's RAW artifact on the clipboard
+   (AUDIT.json / exact poc bytes / exp / writeup.md / REPORT.md / REPRO.md),
+   never the rendered HTML. execCommand fallback covers plain-HTTP LAN. */
+.copybar{display:flex;justify-content:flex-end;margin:0 0 10px}
+.copybtn{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:4px 10px;font:10.5px var(--mono);cursor:pointer;transition:color .15s,border-color .15s}
+.copybtn:hover{color:var(--ink);border-color:var(--faint)}
+.copybtn.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.copybtn svg{flex:none}
 .dimgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:14px 0}
 .dim{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:15px 17px;min-width:0}
 .dim h4{margin:0 0 8px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:650;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -1010,8 +1020,29 @@ function judgeSection(jj){
     </div></div>`;
 }
 function yes(v){return v===true?`<b class="okk">yes</b>`:v===false?`<b class="badd">no</b>`:`<b>—</b>`;}
+/* ── copy source: every pane with a raw artifact gets a one-click button ──
+   the clipboard receives the SOURCE (AUDIT.json text, exact poc bytes, exp
+   source, markdown for writeup/report/repro) — never rendered HTML.
+   navigator.clipboard needs a secure context; the LAN serve is plain HTTP,
+   so fall back to a hidden textarea + execCommand("copy"). */
+const COPY={audit:["audit_src","AUDIT.json"],poc:["poc_src","PoC source"],
+            exploit:["exp_src","exp source"],writeup:["writeup","writeup.md"],
+            report:["report","REPORT.md"],repro:["repro_md","REPRO.md"]};
+let DH=null;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3400);}
+function copyText(txt,cb){
+  const fb=()=>{const ta=document.createElement("textarea");ta.value=txt;
+    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(ta);ta.focus();ta.select();
+    let ok=false;try{ok=document.execCommand("copy");}catch(e){}
+    ta.remove();cb(ok);};
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(txt).then(()=>cb(true),fb);
+  } else fb();
+}
 function openDrawer(i){
-  const h=H[i];
+  const h=H[i]; DH=h;
   $("#dName").textContent = h.poc;
   $("#dSub").textContent = h.vendor+" · "+h.model+" · "+h.unit;
   const dotc = h.truth==="CONFIRMED"?"var(--ok)":h.truth==="REJECTED"?"var(--bad)":"var(--pend)";
@@ -1082,6 +1113,12 @@ function openDrawer(i){
   $("#dTabs button[data-t=exploit]").hidden = !hasExp;
   $("#dTabs button[data-t=writeup]").hidden = !(hasExp || h.exp_attempted);
   $("#dTabs button[data-t=repro]").hidden = !hasRepro(h);
+  for(const k of Object.keys(COPY)){
+    const pane=$("#pane-"+k);
+    const bar=pane.querySelector(".copybar"); if(bar)bar.remove();
+    if(h[COPY[k][0]]) pane.insertAdjacentHTML("afterbegin",
+      `<div class="copybar"><button class="copybtn" data-copy="${k}" title="copy the raw source — ${COPY[k][1]}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>copy source</button></div>`);
+  }
   switchTab("audit");
   $("#scrim").classList.add("open"); $("#drawer").classList.add("open");
   $(".dbody").scrollTop=0;
@@ -1089,6 +1126,18 @@ function openDrawer(i){
 function closeDrawer(){$("#scrim").classList.remove("open");$("#drawer").classList.remove("open");}
 $("#dClose").onclick=closeDrawer; $("#scrim").onclick=closeDrawer;
 $("#dTabs").onclick=e=>{if(e.target.dataset.t)switchTab(e.target.dataset.t);};
+$(".dbody").addEventListener("click",e=>{
+  const b=e.target.closest("[data-copy]"); if(!b||!DH)return;
+  const [field,label]=COPY[b.dataset.copy];
+  copyText(DH[field]||"",ok=>{
+    if(!ok){toast("copy failed — select the text manually");return;}
+    const old=b.innerHTML;
+    b.classList.add("ok");
+    b.innerHTML=`<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>copied`;
+    setTimeout(()=>{b.innerHTML=old;b.classList.remove("ok");},1600);
+    toast(`${label} copied — raw source`);
+  });
+});
 function switchTab(t){
   $$("#dTabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
   ["audit","poc","exploit","writeup","report","repro"].forEach(k=>{$("#pane-"+k).hidden = k!==t;});
@@ -1184,6 +1233,7 @@ def payload(root):
                       h.get("repro_state"), len(h.get("repro_md") or ""),
                       h.get("exploited"), h.get("exp_illegit"),
                       h.get("exp_attempted"),
+                      len(h.get("audit_src") or ""),
                       len(h.get("exp_src") or ""),
                       len(h.get("writeup") or ""),
                       len(json.dumps(h.get("judge") or {}, sort_keys=True))]

@@ -327,7 +327,12 @@ FAIL-OPEN marker when the judge rendered no verdict. The Repro tab (CONFIRMED �
 only) plays the live-replay video inline with a download link (bytes +
 sha256 shown), the repro.json machine facts, the decisive serial lines
 verbatim, the full downloadable attachment manifest and the rendered
-REPRO.md. Status is CONFIRMED / REJECTED only: high|medium ⇒ CONFIRMED,
+REPRO.md. Every pane holding a raw artifact carries a one-click
+**copy source** button — the clipboard receives the SOURCE, never the
+rendered HTML: AUDIT.json text, the exact PoC bytes, the exp source,
+and the markdown of writeup.md / REPORT.md / REPRO.md (a hidden-textarea
+execCommand fallback keeps it working over plain-HTTP LAN). Status is
+CONFIRMED / REJECTED only: high|medium ⇒ CONFIRMED,
 low ⇒ REJECTED (confidence grades the attribution chain, never reality).
 
 Plain run rebuilds `<root>/dashboard.html` atomically (snapshot — re-run
